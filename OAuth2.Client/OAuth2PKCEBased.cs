@@ -1,4 +1,5 @@
-﻿using System.Security.Cryptography;
+﻿using System.Buffers.Text;
+using System.Security.Cryptography;
 using System.Text;
 
 #if MVC5
@@ -20,26 +21,53 @@ namespace OAuth2.Client
 	/// For OAuth2.1 based clients
 	/// </summary>
 	/// <typeparam name="TUserInfo">Тип модели пользоввателя</typeparam>
-	public abstract class OAuth2_1Based<TUserInfo> : OAuth2Based<TUserInfo>
+	public abstract class OAuth2PKCEBased<TUserInfo> : OAuth2Based<TUserInfo>, IPKCEClient
 		where TUserInfo : IUserInfo
 	{
 		private readonly byte[] _codeBase;
 
-		public OAuth2_1Based(Options opt)
+		public OAuth2PKCEBased(Options opt)
 			: base(opt)
 		{
 			_codeBase           = Encoding.ASCII.GetBytes($"[{opt.ClientID}]{opt.ClientSecret}");
 		}
 
-		/// <inheritdoc cref="OAuth2Based{TUserInfo}.GetLoginURIAsync"/>
-		/// <param name="codeVerifier">Код для проверки запросов</param>
+		/// <inheritdoc/>
+		public virtual string NewCodeVerifier(int byteLength = 32)
+		{
+			if (byteLength < 32 || byteLength > 96)
+				throw new ArgumentOutOfRangeException(nameof(byteLength), "Длина должна быть от 32 до 96 байт (даёт 43–128 символов base64url).");
+
+			var bytes           = new byte[byteLength];
+#if NET5_0_OR_GREATER
+			RandomNumberGenerator.Fill(bytes);
+#else
+			using (var rng = RandomNumberGenerator.Create()) rng.GetBytes(bytes);
+#endif
+
+#if NET10_0_OR_GREATER
+			return Base64Url.EncodeToString(bytes);
+		}
+#else
+			return _base64UrlEncode(bytes);
+		}
+
+		private static string _base64UrlEncode(byte[] data)
+		{
+			return Convert.ToBase64String(data)
+				.Replace('+', '-')
+				.Replace('/', '_')
+				.TrimEnd('=');
+		}
+#endif
+
+		/// <inheritdoc/>
 		public virtual Task<string> GetLoginURIAsync(string codeVerifier, string? state = null, string? hint = null, string? redirectURI = null, CancellationToken cancellationToken = default)
 		{
 			return Task.FromResult(GetLoginURI(codeVerifier, state, hint, redirectURI));
 		}
 
-		/// <inheritdoc cref="OAuth2Based{TUserInfo}.GetLoginURI"/>
-		/// <param name="codeVerifier">Код для проверки запросов</param>
+		/// <inheritdoc/>
 		public virtual string GetLoginURI(string codeVerifier, string? state = null, string? hint = null, string? redirectURI = null)
 		{
 			if (string.IsNullOrWhiteSpace(codeVerifier)) throw new ArgumentException("Required codeVerifier value", nameof(codeVerifier));
@@ -71,6 +99,7 @@ namespace OAuth2.Client
 
 		/// <inheritdoc/>
 		/// <remarks>Только для совместимости! Нужно использовать <see cref="GetLoginURI(string, string?, string?, string?)"/></remarks>
+		[Obsolete("Только для совместимости! Нужно использовать GetLoginURI(codeVerifier, ...)", false)]
 		public override string GetLoginURI(string? state, string? hint = null, string? redirectURI = null)
 		{
 			return GetLoginURI(BuildCodeVerifier(state!), state, hint, redirectURI);
@@ -93,6 +122,28 @@ namespace OAuth2.Client
 			});
 
 			return GetUserInfoAsync(ctx, cancellationToken);
+		}
+
+		/// <inheritdoc/>
+#if MVC5
+		async Task<IUserInfo> IPKCEClient.GetUserInfoAsync(string codeVerifier, NameValueCollection parameters, CancellationToken cancellationToken)
+#else
+		async Task<IUserInfo> IPKCEClient.GetUserInfoAsync(string codeVerifier, IQueryCollection parameters, CancellationToken cancellationToken)
+#endif
+		{
+			return await GetUserInfoAsync(codeVerifier, parameters, cancellationToken);
+		}
+
+		/// <inheritdoc/>
+#if MVC5
+		IUserInfo IPKCEClient.GetUserInfo(string codeVerifier, NameValueCollection parameters)
+#else
+		IUserInfo IPKCEClient.GetUserInfo(string codeVerifier, IQueryCollection parameters)
+#endif
+		{
+			using var token     = new CancellationTokenSource();
+			token.CancelAfter(TimeSpan.FromSeconds(15));
+			return GetUserInfoAsync(codeVerifier, parameters, token.Token).Result;
 		}
 
 		/// <inheritdoc/>

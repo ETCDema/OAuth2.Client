@@ -1,7 +1,4 @@
-﻿using System;
-using System.Security.Cryptography;
-using System.Text;
-using System.Text.RegularExpressions;
+﻿using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -29,7 +26,7 @@ namespace OAuth2.Client.For
 	/// Login hint not supported.
 	/// </remarks>
 	/// <typeparam name="TUserInfo">Type of UserInfo model</typeparam>
-	public class VKID<TUserInfo> : OAuth2_1Based<TUserInfo>
+	public class VKID<TUserInfo> : OAuth2PKCEBased<TUserInfo>
 		where TUserInfo : IUserInfo, new()
 	{
 		private RestClient? _client;

@@ -503,6 +503,7 @@ namespace OAuth2.Client
 			return await GetUserInfoAsync(parameters, redirectURI, cancellationToken);
 		}
 
+		/// <inheritdoc/>
 #if MVC5
 		IUserInfo IClient.GetUserInfo(NameValueCollection parameters, string? redirectURI)
 #else

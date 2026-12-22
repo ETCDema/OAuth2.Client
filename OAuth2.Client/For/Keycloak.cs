@@ -19,7 +19,7 @@ namespace OAuth2.Client.For
 	/// OAuth2 client for Keycloak
 	/// </summary>
 	/// <typeparam name="TUserInfo">Type of UserInfo model</typeparam>
-	public class Keycloak<TUserInfo> : OAuth2Based<TUserInfo>
+	public class Keycloak<TUserInfo> : OAuth2PKCEBased<TUserInfo>
 		where TUserInfo : IUserInfo, new()
 	{
 		private RestClient _client = default!;
