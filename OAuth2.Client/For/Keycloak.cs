@@ -19,7 +19,7 @@ namespace OAuth2.Client.For
 	/// OAuth2 client for Keycloak
 	/// </summary>
 	/// <typeparam name="TUserInfo">Type of UserInfo model</typeparam>
-	public class Keycloak<TUserInfo> : OAuth2PKCEBased<TUserInfo>
+	public class Keycloak<TUserInfo> : OAuth2Based<TUserInfo>
 		where TUserInfo : IUserInfo, new()
 	{
 		private RestClient _client = default!;
@@ -54,13 +54,10 @@ namespace OAuth2.Client.For
 			return NewAccessCodeClient();
 		}
 
-		protected override void InitLoginURIRequest(RestRequest request, string? state, string? hint)
+		protected override void InitLoginURIRequest(RestRequest request, GetLoginURIParam param)
 		{
 			request.Resource    = "auth";
-			if (!string.IsNullOrEmpty(hint))
-			{
-				request.AddParameter("login_hint", hint);
-			}
+			if (!string.IsNullOrEmpty(param.Hint)) request.AddParameter("login_hint", param.Hint);
 		}
 
 		protected override async Task QueryAccessTokenAsync(Ctx ctx, CancellationToken cancellationToken = default)

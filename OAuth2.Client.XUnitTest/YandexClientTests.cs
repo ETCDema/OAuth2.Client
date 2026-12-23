@@ -17,6 +17,7 @@ namespace OAuth2.Client.XUnitTest
 				return new For.Yandex(new Options
 				(
 					"yandex-client-id",
+					PKCEMode.Optional,
 					"yandex-client-secret",
 					string.Empty,
 					"https://test.host/oauth2/by/yandex/",

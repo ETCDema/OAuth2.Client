@@ -17,6 +17,7 @@ namespace OAuth2.Client.XUnitTest
 				return new For.Google(new Options
 				(
 					"google-client-id",
+					PKCEMode.Optional,
 					"google-client-secret",
 					string.Empty,
 					"https://test.host/oauth2/by/google/",

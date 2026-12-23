@@ -36,7 +36,7 @@ namespace OAuth2.Client
 		}
 
 		/// <inheritdoc/>
-		protected override void InitLoginURIRequest(RestRequest request, string? state, string? hint)
+		protected override void InitLoginURIRequest(RestRequest request, GetLoginURIParam param)
 		{
 			request.Resource    = "/oauth/authorize";
 		}

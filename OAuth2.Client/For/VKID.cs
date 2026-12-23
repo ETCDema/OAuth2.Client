@@ -26,7 +26,7 @@ namespace OAuth2.Client.For
 	/// Login hint not supported.
 	/// </remarks>
 	/// <typeparam name="TUserInfo">Type of UserInfo model</typeparam>
-	public class VKID<TUserInfo> : OAuth2PKCEBased<TUserInfo>
+	public class VKID<TUserInfo> : OAuth2Based<TUserInfo>
 		where TUserInfo : IUserInfo, new()
 	{
 		private RestClient? _client;
@@ -40,7 +40,7 @@ namespace OAuth2.Client.For
 		}
 
 		/// <inheritdoc/>
-		public override string Name => "VKID";
+		public override string Name				=> "VKID";
 
 		/// <inheritdoc/>
 		protected override RestClient NewAccessCodeClient()
@@ -61,7 +61,7 @@ namespace OAuth2.Client.For
 		}
 
 		/// <inheritdoc/>
-		protected override void InitLoginURIRequest(RestRequest request, string? state, string? hint)
+		protected override void InitLoginURIRequest(RestRequest request, GetLoginURIParam param)
 		{
 			request.Resource    = "/authorize";
 		}

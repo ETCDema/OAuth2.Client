@@ -2,6 +2,7 @@
 using System;
 using System.Linq;
 using System.Threading.Tasks;
+using System.Web;
 using System.Web.Mvc;
 
 using OAuth2.Client.Models;
@@ -22,7 +23,7 @@ namespace OAuth2.Client.TestWebLegacy.Controllers
 		[Route("/{cname?}")]
 		public ActionResult Index(string cname = null)
 		{
-			return View(_createModel(cname, null));
+			return View(_createModel(cname, null, true));
 		}
 
 		/// <summary>
@@ -36,7 +37,7 @@ namespace OAuth2.Client.TestWebLegacy.Controllers
 		[Route("/By/{cname}")]
 		public async Task<ActionResult> By(string cname, string code, string state)
 		{
-			var vm              = _createModel(cname, state);
+			var vm              = _createModel(cname, state, false);
 			try
 			{
 				vm.Log.Add("From "+cname+": "+code);
@@ -45,7 +46,7 @@ namespace OAuth2.Client.TestWebLegacy.Controllers
 
 				var client      = (OAuth2Based<UserInfo>)vm.Current ?? throw new NotSupportedException("Client "+cname+" not supported");
 
-				vm.User         = await client.GetUserInfoAsync(Request.QueryString, (dir, v1, v2) =>
+				vm.User         = await client.GetUserInfoAsync(new GetUserInfoParam(Request.QueryString, null, vm.CodeVerifier), (dir, v1, v2) =>
 				{
 					vm.Log.Add(dir+v1);
 					if (v2!=null)
@@ -72,7 +73,7 @@ namespace OAuth2.Client.TestWebLegacy.Controllers
 		/// <param name="cname">Selected client</param>
 		/// <param name="state">State data</param>
 		/// <returns></returns>
-		private ClientsModel _createModel(string cname, string state)
+		private ClientsModel _createModel(string cname, string state, bool newCodeVerifier)
 		{
 			var clients         = MvcApplication.Clients;
 			var m 				= new ClientsModel(clients)
@@ -82,6 +83,17 @@ namespace OAuth2.Client.TestWebLegacy.Controllers
 
 			if (!string.IsNullOrEmpty(cname))
 				m.Current       = m.Clients.FirstOrDefault(c => c.Name == cname);
+
+			if (newCodeVerifier && m.Current!=null)
+			{
+				m.CodeVerifier  = m.Current.NewCodeVerifier();
+				Response.Cookies.Add(new HttpCookie("code_verifier", m.CodeVerifier));
+			} else if (m.Current?.PKCEMode==PKCEMode.Required)
+			{
+				m.CodeVerifier  = Request.Cookies["code_verifier"]?.Value;
+				if (string.IsNullOrEmpty(m.CodeVerifier))
+					m.Error     = "CodeVerifier is empty";
+			}
 
 			return m;
 		}

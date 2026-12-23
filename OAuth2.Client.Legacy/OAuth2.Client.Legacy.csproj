@@ -3,7 +3,7 @@
 	<PropertyGroup>
 		<TargetFramework>net4.8</TargetFramework>
 		<LangVersion>latest</LangVersion>
-		<Version>1.0.17</Version>
+		<Version>1.0.18</Version>
 		<Nullable>enable</Nullable>
 		<GeneratePackageOnBuild>True</GeneratePackageOnBuild>
 		<RepositoryUrl>https://github.com/ETCDema/OAuth2.Client</RepositoryUrl>
@@ -24,7 +24,7 @@
 	</ItemGroup>
 
 	<PropertyGroup>
-		<DefineConstants>MVC5</DefineConstants>
+		<DefineConstants>NET4,MVC5</DefineConstants>
 	</PropertyGroup>
 
 	<ItemGroup>

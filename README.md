@@ -24,6 +24,9 @@ First release, version 1.0.11, I use in your projects. At the moment, work has b
 
 **UPD 14.05.2026:** Update RestSharp to 114.0.0.
 
+**UPD 24.12.2026:** The approach to working with PKCE has been changed.  
+⚠️ Changes in `IClient` — the parameters of the `GetLoginURI*`/`GetUserInfo*` methods have been replaced with structures.
+
 A test site has been made to verify work with services. XUnit tests are made as close as possible to real work, but without real access to services
 
 ## Usage
@@ -71,7 +74,7 @@ public async Task<IActionResult> Callback(string code, string? state)
 ```c#
 var client = HttpContext.RequestServices.GetServices<OAuth2.Client.For.VKID>();
 var codeVerifier = client.NewCodeVerifier();
-var url = client.GetLoginURIAsync(codeVerifier, state);
+var url = client.GetLoginURIAsync(new () { State = state, CodeVerifier = codeVerifier });
 // Store codeVerifier for step 4
 // Output url in the template
 ```
@@ -84,7 +87,7 @@ public async Task<IActionResult> Callback(string code, string? state)
     {
         var client = HttpContext.RequestServices.GetServices<OAuth2.Client.For.VKID>();
         var codeVerifier = TODO: Restore value;
-        var user   = await client.GetUserInfoAsync(codeVerifier, Request.Query);
+        var user   = await client.GetUserInfoAsync(new (Request.Query, null, codeVerifier));
 
         // Work with user data
 
@@ -133,6 +136,9 @@ Steps to create a new client for the service:
 
 **Обновление 14.05.2026:** RestSharp обновлен до версии 114.0.0.
 
+**Обновление 24.12.2026:** Изменен подход к работе с PKCE.  
+⚠️ Изменения в `IClient` - параметры методов `GetLoginURI*`/`GetUserInfo*` заменены структурами.
+
 Сделан тестовый сайт для проверки работы с сервисами. Сделаны тесты, максимально приближенные к реальной работе, но без реального обращения к сервисам.
 
 ## Использование
@@ -180,7 +186,7 @@ public async Task<IActionResult> Callback(string code, string? state)
 ```c#
 var client = HttpContext.RequestServices.GetServices<OAuth2.Client.For.VKID>();
 var codeVerifier = client.NewCodeVerifier();
-var url = client.GetLoginURIAsync(codeVerifier, state);
+var url = client.GetLoginURIAsync(new () { State = state, CodeVerifier = codeVerifier });
 // Сохранить codeVerifier для 4го шага
 // Вывод url в шаблоне
 ```
@@ -193,7 +199,7 @@ public async Task<IActionResult> Callback(string code, string? state)
     {
         var client = HttpContext.RequestServices.GetServices<OAuth2.Client.For.VKID>();
         var codeVerifier = TODO: Восстановить значение;
-        var user   = await client.GetUserInfoAsync(codeVerifier, Request.Query);
+        var user   = await client.GetUserInfoAsync(new (Request.Query, null, codeVerifier));
 
         // Работа с полученными данными
 

@@ -18,8 +18,8 @@ namespace OAuth2.Client.Models
 		}
 #endif
 
-		public KeycloakOptions(string name, string clientID, string clientSecret, string scope, string baseURI, string redirectURI, string? idField)
-			: base(clientID, clientSecret, scope, redirectURI)
+		public KeycloakOptions(string name, string clientID, PKCEMode pkceMode, string clientSecret, string scope, string baseURI, string redirectURI, string? idField)
+			: base(clientID, pkceMode, clientSecret, scope, redirectURI)
 		{
 			Name                = name;
 			BaseURI				= baseURI;

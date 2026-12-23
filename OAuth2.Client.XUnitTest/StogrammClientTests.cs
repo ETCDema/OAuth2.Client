@@ -17,6 +17,7 @@ namespace OAuth2.Client.XUnitTest
 				return new For.Stogramm(new Options
 				(
 					"stogramm-client-id",
+					PKCEMode.Optional,
 					"stogramm-client-secret",
 					string.Empty,
 					"https://test.host/oauth2/by/stogramm/",

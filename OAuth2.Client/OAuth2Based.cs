@@ -1,4 +1,5 @@
 ﻿using System.Net;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Web;
@@ -44,6 +45,8 @@ namespace OAuth2.Client
 		/// <summary>Транспортный клиент для получения данных пользователя</summary>
 		protected readonly RestClient UserInfoClient;
 
+		private readonly byte[] _codeBase;
+
 		/// <summary>
 		/// Конструктор
 		/// </summary>
@@ -55,12 +58,15 @@ namespace OAuth2.Client
 			AccessCodeClient	= NewAccessCodeClient();
 			AccessTokenClient   = NewAccessTokenClient();
 			UserInfoClient		= NewUserInfoClient();
+
+			_codeBase           = Encoding.ASCII.GetBytes($"[{opt.ClientID}]{opt.ClientSecret}");
 		}
 
-		/// <summary>
-		/// Имя сервиса
-		/// </summary>
+		/// <inheritdoc/>
 		public abstract string Name		{ get; }
+
+		/// <inheritdoc/>
+		public PKCEMode PKCEMode		{ get { return Options.PKCEMode; } }
 
 		/// <summary>
 		/// Создать транспортный клиент для получения кода
@@ -101,26 +107,40 @@ namespace OAuth2.Client
 		}
 
 		/// <inheritdoc/>
-		public virtual Task<string> GetLoginURIAsync(string? state = null, string? hint = null, string? redirectURI = null, CancellationToken cancellationToken = default)
+		public virtual Task<string> GetLoginURIAsync(GetLoginURIParam param, CancellationToken cancellationToken = default)
 		{
-			return Task.FromResult(GetLoginURI(state, hint, redirectURI));
+			return Task.FromResult(GetLoginURI(param));
 		}
 
 		/// <inheritdoc/>
-		public virtual string GetLoginURI(string? state = null, string? hint = null, string? redirectURI = null)
+		public virtual string GetLoginURI(GetLoginURIParam param)
 		{
 			var req             = new RestRequest()
 									.AddParameter("response_type",  "code")
 									.AddParameter("client_id",      Options.ClientID)
-									.AddParameter("redirect_uri",   string.IsNullOrEmpty(redirectURI) ? Options.RedirectURI : redirectURI);
+									.AddParameter("redirect_uri",   string.IsNullOrEmpty(param.RedirectURI) ? Options.RedirectURI : param.RedirectURI);
 
 			if (!String.IsNullOrEmpty(Options.Scope))
 				req.AddParameter("scope", Options.Scope);
 
-			if (!String.IsNullOrEmpty(state))
-				req.AddParameter("state", state);
+			if (!String.IsNullOrEmpty(param.State))
+				req.AddParameter("state", param.State);
 
-			InitLoginURIRequest(req, state, hint);
+			if (PKCEMode==PKCEMode.Optional && !string.IsNullOrEmpty(param.CodeVerifier) || PKCEMode==PKCEMode.Required)
+			{
+				if (string.IsNullOrEmpty(param.CodeVerifier)) throw new ArgumentNullException(nameof(param.CodeVerifier));
+				
+				var codeVerifierArr		= Encoding.ASCII.GetBytes(param.CodeVerifier);
+
+				using var hash			= SHA256.Create();
+				var codeChallenge		= hash.ComputeHash(codeVerifierArr);
+				var codeChallengeB64	= Base64URL.Encode(codeChallenge);
+
+				req.AddParameter("code_challenge", codeChallengeB64)
+				   .AddParameter("code_challenge_method", "S256");
+			}
+
+			InitLoginURIRequest(req, param);
 
 			return AccessCodeClient.BuildUri(req).ToString();
 		}
@@ -129,7 +149,7 @@ namespace OAuth2.Client
 		/// Инициализировать запрос для входа на страницу авторизации сервиса
 		/// </summary>
 		/// <param name="request">Запрос для инициализации</param>
-		protected abstract void InitLoginURIRequest(RestRequest request, string? state, string? hint);
+		protected abstract void InitLoginURIRequest(RestRequest request, GetLoginURIParam param);
 
 		/// <summary>
 		/// Получить информацию о пользователе по данным, полученными со страницы сервиса авторизации.
@@ -138,18 +158,15 @@ namespace OAuth2.Client
 		/// <param name="parameters">Параметры запроса</param>
 		/// <param name="cancellationToken"></param>
 		/// <returns>Информация о пользователе, выполнившем вход через сервис авторизации.</returns>
-#if MVC5
-		public Task<TUserInfo> GetUserInfoAsync(NameValueCollection parameters, string? redirectURI = null, CancellationToken cancellationToken = default)
-#else
-		public Task<TUserInfo> GetUserInfoAsync(IQueryCollection parameters, string? redirectURI = null, CancellationToken cancellationToken = default)
-#endif
+		public Task<TUserInfo> GetUserInfoAsync(GetUserInfoParam param, CancellationToken cancellationToken = default)
 		{
 			// Контекст для получения данных
 			var ctx 			= CheckErrorAndSetState(new Ctx	// Проверяем, если ошибки и забираем переданное в GetLoginURIAsync значение state
 			{
 				GrantType       = "authorization_code",
-				RedirectURI		= redirectURI,
-				Params          = new TokensData(parameters)    // Приводим параметры к нужному виду
+				RedirectURI		= param.RedirectURI,
+				CodeVerifier	= param.CodeVerifier,
+				Params          = param.Data
 			});
 
 			return GetUserInfoAsync(ctx, cancellationToken);
@@ -165,29 +182,41 @@ namespace OAuth2.Client
 			return null;
 		}
 
+		/// <inheritdoc/>
+		public virtual string NewCodeVerifier(int byteLength = 32)
+		{
+			if (byteLength < 32 || byteLength > 96)
+				throw new ArgumentOutOfRangeException(nameof(byteLength), "Длина должна быть от 32 до 96 байт (даёт 43–128 символов base64url).");
+
+			var bytes           = new byte[byteLength];
+#if NET5_0_OR_GREATER
+			RandomNumberGenerator.Fill(bytes);
+#else
+			using (var rng = RandomNumberGenerator.Create()) rng.GetBytes(bytes);
+#endif
+			return Base64URL.Encode(bytes);
+		}
+
 		/// <summary>
 		/// Получить информацию о пользователе по данным, полученными со страницы сервиса авторизации.
 		/// Обычно передается code, но могут быть варианты, поэтому требуются все параметры запроса.
 		/// 
-		/// Работает аналогично <see cref="GetUserInfoAsync(IQueryCollection, CancellationToken)"/>
+		/// Работает аналогично <see cref="GetUserInfoAsync(GetUserInfoParam, CancellationToken)"/>
 		/// Основное отличие - отслеживание запроса/ответа, для использования в тестах.
 		/// </summary>
 		/// <param name="parameters">Параметры запроса</param>
 		/// <param name="onReq">Обработчик запроса/ответа (Request.URL, Request.Headers+Request.Body, Response.Content)</param>
 		/// <param name="cancellationToken"></param>
 		/// <returns>Информация о пользователе, выполнившем вход через сервис авторизации.</returns>
-#if MVC5
-		internal virtual Task<TUserInfo> GetUserInfoAsync(NameValueCollection parameters, Action<string, string?, string?> onReq, string? redirectURI = null, CancellationToken cancellationToken = default)
-#else
-		internal virtual Task<TUserInfo> GetUserInfoAsync(IQueryCollection parameters, Action<string, string?, string?> onReq, string? redirectURI = null, CancellationToken cancellationToken = default)
-#endif
+		internal virtual Task<TUserInfo> GetUserInfoAsync(GetUserInfoParam param, Action<string, string?, string?> onReq, CancellationToken cancellationToken = default)
 		{
 			// Контекст для получения данных
 			var ctx 			= CheckErrorAndSetState(new _dumpCtx(onReq)	// Проверяем, если ошибки и забираем переданное в GetLoginURIAsync значение state
 			{
 				GrantType       = "authorization_code",
-				RedirectURI     = redirectURI,
-				Params          = new TokensData(parameters)    // Приводим параметры к нужному виду
+				RedirectURI     = param.RedirectURI,
+				CodeVerifier    = param.CodeVerifier,
+				Params          = param.Data
 			});
 
 			return GetUserInfoAsync(ctx, cancellationToken);
@@ -281,6 +310,20 @@ namespace OAuth2.Client
 		/// <exception cref="Exception"></exception>
 		protected virtual Ctx CheckErrorAndSetState(Ctx ctx)
 		{
+			switch (PKCEMode)
+			{
+				case PKCEMode.NotUsed:
+				case PKCEMode.Optional:
+					break;
+
+				case PKCEMode.Required:
+					if (string.IsNullOrEmpty(ctx.CodeVerifier)) throw new ArgumentNullException(nameof(ctx.CodeVerifier));
+					break;
+
+				default:
+					throw new NotSupportedException($"Not supported PKCEMode = {PKCEMode}");
+			}
+
 			var data            = ctx.Params;
 			var error			= data.TryGet("error");
 			if (!string.IsNullOrEmpty(error)) throw new Exception(error);
@@ -304,8 +347,28 @@ namespace OAuth2.Client
 			request.Method		= Method.Post;
 			request.AddHeader("Accept", "application/json");
 			request.AddParameter("grant_type",		ctx.GrantType)
-					.AddParameter("client_id",		Options.ClientID)
-					.AddParameter("client_secret",	Options.ClientSecret);
+					.AddParameter("client_id",		Options.ClientID);
+
+			switch (PKCEMode)
+			{
+				case PKCEMode.NotUsed:
+					request.AddParameter("client_secret", Options.ClientSecret);
+					break;
+
+				case PKCEMode.Optional:
+					if (string.IsNullOrEmpty(ctx.CodeVerifier))
+						request.AddParameter("client_secret", Options.ClientSecret);
+					else
+						ctx.Request.AddParameter("code_verifier", ctx.CodeVerifier);
+					break;
+
+				case PKCEMode.Required:
+					ctx.Request.AddParameter("code_verifier", ctx.CodeVerifier);
+					break;
+
+				default:
+					throw new NotSupportedException($"Not supported PKCEMode = {PKCEMode}");
+			}
 
 			if (ctx.GrantType == "refresh_token")
 				request	.AddParameter("refresh_token",	ctx.Params.Get("refresh_token"));
@@ -387,6 +450,39 @@ namespace OAuth2.Client
 			}
 		}
 
+		/// <summary>
+		/// Генерация кода проверки запросов на основе ClientSecret и state.
+		/// Менее безопасно, чем генерация случайных данных для каждого запроса, но нужна для совместимости со старым кодом.
+		/// </summary>
+		/// <param name="state">Дополнительные данные для генерации кода</param>
+		/// <returns></returns>
+		/// <exception cref="Exception"></exception>
+		protected internal virtual string BuildCodeVerifier(string state)
+		{
+			if (string.IsNullOrWhiteSpace(state)) throw new Exception("Required state value");
+
+			var stateBytes      = Encoding.UTF8.GetBytes(state);
+			var stateSize       = stateBytes.Length;
+			var codeSize        = _codeBase.Length;
+			var codeVerifier    = new byte[codeSize];
+
+			if (codeSize<=stateSize)
+			{
+				for (int i = 0; i < codeSize; i++)
+				{
+					codeVerifier[i]     = (byte)(_codeBase[i] ^ stateBytes[i]);
+				}
+			} else
+			{
+				for (int i = 0; i < codeSize; i++)
+				{
+					codeVerifier[i]     = (byte)(_codeBase[i] ^ stateBytes[i % stateSize]);
+				}
+			}
+
+			return Base64URL.Encode(codeVerifier);
+		}
+
 		/// <summary>Контекст запроса данных</summary>
 		protected class Ctx
 		{
@@ -408,6 +504,9 @@ namespace OAuth2.Client
 
 			/// <summary>Если передавали RedirectURI в <see cref="GetLoginURIAsync"/> или в <see cref="GetLoginURI"/>, то при получении AccessToken нужно передавать его же</summary>
 			public string? RedirectURI					{ get; internal set; }
+
+			/// <summary>Код PKCE для режимов <see cref="PKCEMode.Optional"/> и <see cref="PKCEMode.Required"/></summary>
+			public string? CodeVerifier					{ get; init; }
 
 			/// <summary>Необработанный ответ</summary>
 			public string? RawContent;
@@ -494,25 +593,27 @@ namespace OAuth2.Client
 		}
 
 		/// <inheritdoc/>
-#if MVC5
-		async Task<IUserInfo> IClient.GetUserInfoAsync(NameValueCollection parameters, string? redirectURI, CancellationToken cancellationToken)
-#else
-		async Task<IUserInfo> IClient.GetUserInfoAsync(IQueryCollection parameters, string? redirectURI, CancellationToken cancellationToken)
-#endif
+		Task<IUserInfo> IClient.GetUserInfoAsync(GetUserInfoParam param, CancellationToken cancellationToken)
 		{
-			return await GetUserInfoAsync(parameters, redirectURI, cancellationToken);
+			var originalTask	= GetUserInfoAsync(param, cancellationToken);
+			var tcs				= new TaskCompletionSource<IUserInfo>(TaskCreationOptions.RunContinuationsAsynchronously);
+
+			originalTask.ContinueWith(t =>
+			{
+				if (t.IsCanceled) tcs.TrySetCanceled(cancellationToken);
+				else if (t.IsFaulted) tcs.TrySetException(t.Exception!.InnerExceptions);
+				else tcs.TrySetResult(t.Result); // TUserInfo -> IUserInfo неявно
+			}, TaskContinuationOptions.ExecuteSynchronously);
+
+			return tcs.Task;
 		}
 
 		/// <inheritdoc/>
-#if MVC5
-		IUserInfo IClient.GetUserInfo(NameValueCollection parameters, string? redirectURI)
-#else
-		IUserInfo IClient.GetUserInfo(IQueryCollection parameters, string? redirectURI)
-#endif
+		IUserInfo IClient.GetUserInfo(GetUserInfoParam param)
 		{
 			using var token     = new CancellationTokenSource();
 			token.CancelAfter(TimeSpan.FromSeconds(15));
-			return GetUserInfoAsync(parameters, redirectURI, token.Token).Result;
+			return GetUserInfoAsync(param, token.Token).Result;
 		}
 	}
 }

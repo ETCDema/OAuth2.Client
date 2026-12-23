@@ -37,5 +37,7 @@ namespace OAuth2.Client.TestWebLegacy.Models
 
 		/// <summary>Log of requests</summary>
 		public IList<string> Log		{ get; }
+
+		public string CodeVerifier		{ get; set; }
 	}
 }

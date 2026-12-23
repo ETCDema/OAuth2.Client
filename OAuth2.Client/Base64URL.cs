@@ -1,9 +1,16 @@
 ﻿using System;
+using System.Buffers.Text;
 
 namespace OAuth2.Client
 {
 	public static class Base64URL
 	{
+#if NET10_0_OR_GREATER
+		public static string Encode(byte[] data)
+		{
+			return Base64Url.EncodeToString(data);
+		}
+#else
 		private const char _plus	= (char)43;
 		private const char _minus	= (char)45;
 		private const char _slash	= (char)47;
@@ -27,5 +34,6 @@ namespace OAuth2.Client
 			}
 			return new string(ascii, 0, last+1);
 		}
+#endif
 	}
 }

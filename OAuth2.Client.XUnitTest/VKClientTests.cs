@@ -17,6 +17,7 @@ namespace OAuth2.Client.XUnitTest
 				return new For.VK(new Options
 				(
 					"vk-client-id",
+					PKCEMode.Optional,
 					"vk-client-secret",
 					string.Empty,
 					"https://test.host/oauth2/by/vk/",

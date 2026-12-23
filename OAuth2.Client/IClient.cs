@@ -18,44 +18,45 @@ namespace OAuth2
 		/// <summary>Название сервиса</summary>
 		string Name				{ get; }
 
+		/// <inheritdoc cref="Models.PKCEMode"/>
+		PKCEMode PKCEMode		{ get; }
+
 		/// <summary>
 		/// Получить URI на страницу авторизации сервиса асинхронно
 		/// </summary>
 		/// <param name="state">Дополнительные данные, возвращаемые сервисом</param>
 		/// <param name="cancellationToken"></param>
 		/// <returns>URI на страницу авторизации сервиса</returns>
-		Task<string> GetLoginURIAsync(string? state = null, string? hint = null, string? redirectURI = null, CancellationToken cancellationToken = default);
+		Task<string> GetLoginURIAsync(GetLoginURIParam param, CancellationToken cancellationToken = default);
 
 		/// <summary>
 		/// Получить URI на страницу авторизации сервиса синхронно
 		/// </summary>
 		/// <param name="state">Дополнительные данные, возвращаемые сервисом</param>
 		/// <returns>URI на страницу авторизации сервиса</returns>
-		string GetLoginURI(string? state = null, string? hint = null, string? redirectURI = null);
+		string GetLoginURI(GetLoginURIParam param);
 
 		/// <summary>
 		/// Получить информацию о пользователе по данным, полученными со страницы сервиса авторизации асинхронно.
 		/// Обычно передается code, но могут быть варианты, поэтому требуются все параметры запроса.
 		/// </summary>
-		/// <param name="parameters">Параметры запроса</param>
+		/// <param name="param">Параметры запроса</param>
 		/// <param name="cancellationToken"></param>
 		/// <returns>Информация о пользователе, выполнившем вход через сервис авторизации.</returns>
-#if MVC5
-		Task<IUserInfo> GetUserInfoAsync(NameValueCollection parameters, string? redirectURI = null, CancellationToken cancellationToken = default);
-#else
-		Task<IUserInfo> GetUserInfoAsync(IQueryCollection parameters, string? redirectURI = null, CancellationToken cancellationToken = default);
-#endif
+		Task<IUserInfo> GetUserInfoAsync(GetUserInfoParam param, CancellationToken cancellationToken = default);
 
 		/// <summary>
 		/// Получить информацию о пользователе по данным, полученными со страницы сервиса авторизации синхронно.
 		/// Обычно передается code, но могут быть варианты, поэтому требуются все параметры запроса.
 		/// </summary>
-		/// <param name="parameters">Параметры запроса</param>
+		/// <param name="param">Параметры запроса</param>
 		/// <returns>Информация о пользователе, выполнившем вход через сервис авторизации.</returns>
-#if MVC5
-		IUserInfo GetUserInfo(NameValueCollection parameters, string? redirectURI = null);
-#else
-		IUserInfo GetUserInfo(IQueryCollection parameters, string? redirectURI = null);
-#endif
+		IUserInfo GetUserInfo(GetUserInfoParam param);
+
+		/// <summary>
+		/// Генерирует code_verifier (43 символа) — 32 случайных байта в base64url.
+		/// </summary>
+		/// <param name="byteLength">Длинна кода, допустимы значения от 32 до 96</param>
+		string NewCodeVerifier(int byteLength = 32);
 	}
 }

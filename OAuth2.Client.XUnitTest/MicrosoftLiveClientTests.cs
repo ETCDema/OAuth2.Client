@@ -18,6 +18,7 @@ namespace OAuth2.Client.XUnitTest
 				return new For.MicrosoftLive(new Options
 				(
 					"ms-live-client-id",
+					PKCEMode.Optional,
 					"ms-live-client-secret",
 					string.Empty,
 					"https://test.host/oauth2/by/microsoftlive/",

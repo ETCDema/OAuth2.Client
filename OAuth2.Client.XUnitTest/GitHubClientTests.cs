@@ -19,6 +19,7 @@ namespace OAuth2.Client.XUnitTest
 			{
 				return new For.GitHub(new Options(
 					"github-client-id",
+					PKCEMode.Optional,
 					"github-client-secret",
 					string.Empty,
 					"https://test.host/oauth2/by/github/",

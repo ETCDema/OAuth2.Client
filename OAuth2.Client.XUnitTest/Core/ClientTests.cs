@@ -75,7 +75,7 @@ namespace OAuth2.Client.XUnitTest.Core
 		[Fact]
 		public async Task GetLoginURI()
 		{
-			var url             = await Client.GetLoginURIAsync(GetState());
+			var url             = await Client.GetLoginURIAsync(GetParam());
 #if FIX_REST_ENCODING
 			Assert.Equal(ExpectedLoginURI.Replace("%3a", ":"), url);
 #else
@@ -83,9 +83,9 @@ namespace OAuth2.Client.XUnitTest.Core
 #endif
 		}
 
-		protected virtual string? GetState()
+		protected virtual GetLoginURIParam GetParam()
 		{
-			return null;
+			return default;
 		}
 
 		/// <summary>
@@ -97,8 +97,9 @@ namespace OAuth2.Client.XUnitTest.Core
 			var client          = Client;
 			var query           = QueryHelpers.ParseQuery("code=code-from-"+client.Name);
 			InitReturnQuery(query);
+			if (query.TryGetValue("code_verifier", out var codeVerifier)) query.Remove("code_verifier");
 			var callbackData    = new QueryCollection(query);
-			var userInfo        = await client.GetUserInfoAsync(callbackData);
+			var userInfo        = await client.GetUserInfoAsync(new(callbackData, null, (string?)codeVerifier));
 
 			Assert.Equal(client.Name,		userInfo.ProviderName);
 			Assert.Equal("user-id",			userInfo.ID);

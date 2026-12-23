@@ -63,11 +63,11 @@ namespace OAuth2.Client.For
 		}
 
 		/// <inheritdoc/>
-		protected override void InitLoginURIRequest(RestRequest request, string? state, string? hint)
+		protected override void InitLoginURIRequest(RestRequest request, GetLoginURIParam param)
 		{
 			request.Resource    = "/authorize";
 
-			if (!string.IsNullOrEmpty(hint)) request.AddParameter("login_hint", hint);
+			if (!string.IsNullOrEmpty(param.Hint)) request.AddParameter("login_hint", param.Hint);
 		}
 
 		/// <inheritdoc/>

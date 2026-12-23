@@ -33,5 +33,7 @@ namespace OAuth2.Client.TestWeb.Models
 
 		/// <summary>Log of requests</summary>
 		public IList<string> Log		{ get; }
+
+		public string? CodeVerifier		{ get; set; }
 	}
 }

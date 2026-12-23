@@ -55,7 +55,13 @@
                 }
 
                 <div class="form-label text-primary">ClientID</div>      <div class="form-control wrap-any mb-3">@opt.ClientID</div>
-                <div class="form-label text-primary">ClientSecret</div>  <div class="form-control wrap-any mb-3"><span class="secret">@opt.ClientSecret</span></div>
+                @if (opt.PKCEMode!=PKCEMode.Required)
+                {
+                    <div class="form-label text-primary">ClientSecret</div>  <div class="form-control wrap-any mb-3"><span class="secret">@opt.ClientSecret</span></div>
+                } else 
+                {
+                    <div class="form-label text-primary">CodeVerifier</div>  <div class="form-control wrap-any mb-3">@Model.CodeVerifier</div>
+                }
                 <div class="form-label text-primary">Scope</div>         <div class="form-control wrap-any mb-3">@opt.Scope</div>
                 <div class="form-label text-primary">RedirectURI</div>   <div class="form-control wrap-any mb-3">@opt.RedirectURI</div>
                 <div class="form-label text-primary">State value</div>   <div class="form-control wrap-any mb-3">@stateValue</div>
@@ -67,7 +73,7 @@
                 @if(validOpt)
                 {
                     <div class="d-flex justify-content-center mt-3">
-                        <a href="@(Model.Current!.GetLoginURIAsync(stateValue, loginHint).Result)" class="btn btn-primary">Login</a>
+                        <a href="@(Model.Current!.GetLoginURIAsync(new() { State = stateValue, Hint = loginHint, CodeVerifier = opt.PKCEMode==PKCEMode.Required ? Model.CodeVerifier : null }).Result)" class="btn btn-primary">Login</a>
                     </div>
                 }
             </form>

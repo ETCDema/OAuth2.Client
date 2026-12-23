@@ -41,14 +41,14 @@ namespace OAuth2.Client.TestWeb.Services
 		}
 
 		/// <inheritdoc/>
-		public override string GetLoginURI(string? state = null, string? hint = null, string? redirectURI = null)
+		public override string GetLoginURI(GetLoginURIParam param)
 		{
 			var url             = Options.RedirectURI+"?code="+(_num++)+"@"+Guid.NewGuid();
-			if (!string.IsNullOrEmpty(state))
-				url             += "&state="+state;
+			if (!string.IsNullOrEmpty(param.State))
+				url             += "&state="+param.State;
 
-			if (!string.IsNullOrEmpty(hint))
-				url             += "&login_hint="+hint;
+			if (!string.IsNullOrEmpty(param.Hint))
+				url             += "&login_hint="+param.Hint;
 
 			return url;
 		}
@@ -67,7 +67,7 @@ namespace OAuth2.Client.TestWeb.Services
 		}
 
 		/// <inheritdoc/>
-		internal override Task<UserInfo> GetUserInfoAsync(IQueryCollection parameters, Action<string, string, string?> onReq, string? redirectURI = null, CancellationToken cancellationToken = default)
+		internal override Task<UserInfo> GetUserInfoAsync(GetUserInfoParam param, Action<string, string, string?> onReq, CancellationToken cancellationToken = default)
 		{
 			onReq(">>>", "Get AccessToken by ClientID+ClientSecret+Code request", null);
 			onReq("<<<", "application/json", "JSON with access token");
@@ -77,7 +77,7 @@ namespace OAuth2.Client.TestWeb.Services
 
 			return Task.FromResult(new UserInfo
 			{
-				ID              = "By"+parameters["state"],
+				ID              = "By"+param.Data.Get("state"),
 				FirstName       = "Fake",
 				LastName        = "User",
 				Email           = "fake@user.mail",
@@ -86,7 +86,7 @@ namespace OAuth2.Client.TestWeb.Services
 		}
 
 		/// <inheritdoc/>
-		protected override void InitLoginURIRequest(RestRequest request, string? state, string? hint)
+		protected override void InitLoginURIRequest(RestRequest request, GetLoginURIParam param)
 		{
 			throw new NotSupportedException();
 		}
