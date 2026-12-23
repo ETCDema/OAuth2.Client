@@ -16,6 +16,9 @@ First release, version 1.0.11, I use in your projects. At the moment, work has b
 * VKID (OAuth2.1)
 * Yandex
 * Mastodon based (like Stogramm)
+* Keycloak
+
+**UPD 30.07.2025:** Added Keycloak client.
 
 **UPD 24.11.2025:** Added NET10 target in version 1.0.15.
 
@@ -63,6 +66,35 @@ public async Task<IActionResult> Callback(string code, string? state)
     }
 }
 ```
+## Usage with PKCE
+3. Create login URL
+```c#
+var client = HttpContext.RequestServices.GetServices<OAuth2.Client.For.VKID>();
+var codeVerifier = client.NewCodeVerifier();
+var url = client.GetLoginURIAsync(codeVerifier, state);
+// Store codeVerifier for step 4
+// Output url in the template
+```
+
+4. Getting information from service after authorization by user
+```c#
+public async Task<IActionResult> Callback(string code, string? state)
+{
+    try
+    {
+        var client = HttpContext.RequestServices.GetServices<OAuth2.Client.For.VKID>();
+        var codeVerifier = TODO: Restore value;
+        var user   = await client.GetUserInfoAsync(codeVerifier, Request.Query);
+
+        // Work with user data
+
+        return RedirectOnSuccess(user);
+    } catch(Exception ex)
+    {
+        return RedirectToError(ex);
+    }
+}
+```
 A more complete example of using clients can be found in the [OAuth2.Client.TestWeb](https://github.com/ETCDema/OAuth2.Client/tree/master/OAuth2.Client.TestWeb) project.
 
 ## Create a new client for the service
@@ -93,7 +125,10 @@ Steps to create a new client for the service:
 * VKID (OAuth2.1)
 * Yandex
 * На основе Mastodon (например Stogramm)
+* Keycloak
 
+**Обновление 30.07.2025:** Добавлен клиент для Keycloak.
+  
 **Обновление 24.11.2025:** Добавлена сборка для NET10 в версии 1.0.15.
 
 **Обновление 14.05.2026:** RestSharp обновлен до версии 114.0.0.
@@ -130,6 +165,35 @@ public async Task<IActionResult> Callback(string code, string? state)
     {
         var client = HttpContext.RequestServices.GetServices<OAuth2.Client.For.Google>();
         var user   = await client.GetUserInfoAsync(Request.Query);
+
+        // Работа с полученными данными
+
+        return RedirectOnSuccess(user);
+    } catch(Exception ex)
+    {
+        return RedirectToError(ex);
+    }
+}
+```
+## Вариант использования с PKCE
+3. Получение ссылки для входа
+```c#
+var client = HttpContext.RequestServices.GetServices<OAuth2.Client.For.VKID>();
+var codeVerifier = client.NewCodeVerifier();
+var url = client.GetLoginURIAsync(codeVerifier, state);
+// Сохранить codeVerifier для 4го шага
+// Вывод url в шаблоне
+```
+
+4. Получение информации от сервиса после авторизации пользователем
+```c#
+public async Task<IActionResult> Callback(string code, string? state)
+{
+    try
+    {
+        var client = HttpContext.RequestServices.GetServices<OAuth2.Client.For.VKID>();
+        var codeVerifier = TODO: Восстановить значение;
+        var user   = await client.GetUserInfoAsync(codeVerifier, Request.Query);
 
         // Работа с полученными данными
 
