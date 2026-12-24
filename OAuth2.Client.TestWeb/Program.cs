@@ -1,7 +1,7 @@
-﻿using Microsoft.AspNetCore.Internal;
-
-using OAuth2;
+﻿using OAuth2;
 using OAuth2.Client.Models;
+
+using Microsoft.AspNetCore.Routing;
 
 var env                         = _getArgValue(args, HostDefaults.EnvironmentKey)
 								?? Environment.GetEnvironmentVariable("ASPNETCORE_"+WebHostDefaults.EnvironmentKey.ToUpper())
@@ -17,69 +17,116 @@ var cfg							= new ConfigurationBuilder()
 									.AddJsonFile($"appsettings.{env}.secret.json",	optional: true, reloadOnChange: false)
 									.Build();
 
-new WebHostBuilder()
-	.ConfigureAppConfiguration(cfgBuilder =>
-	{
-		cfgBuilder.Sources.Clear();								// Сносим то, что создано автоматом. TODO: возможно стоит как-то иначе собирать host?
-		cfgBuilder.AddConfiguration(cfg);						// Добавляем ранее созданную конфигурацию
-	})
-	.UseKestrel(opt =>
-	{
-		opt.Configure(cfg.GetSection("Kestrel"));
-	})
-	.ConfigureServices((ctx, services) =>
-	{
-		var clientsCfg                  = ctx.Configuration.GetSection("OAuth2Clients");
-		foreach (var clientCfg in clientsCfg.GetChildren())
-		{
-			var ctName                  = clientCfg.Key;
-			var ctype                   = Type.GetType(ctName, true)!;
-
-			var optionsType				= clientCfg["OptionsType"];
-			var otype                   = default(Type);
-			if (string.IsNullOrEmpty(optionsType))
-			{
-				var opt                 = new Options(clientCfg);
-				var client              = (IClient)Activator.CreateInstance(ctype, opt)!;
-				services.AddSingleton(client);
-			} else
-			{
-				otype                   = Type.GetType(optionsType, true)!;
-				var opt					= Activator.CreateInstance(otype, clientCfg);
-				var client              = (IClient)Activator.CreateInstance(ctype, opt)!;
-				services.AddSingleton(client);
-			}
-		}
-
-		services.AddMvc();
-	})
-	.Configure(appBuilder =>
-	{
 #if NET4
-		var env					= appBuilder.ApplicationServices.GetRequiredService<Microsoft.AspNetCore.Hosting.IHostingEnvironment>();
-#else
-		var env					= appBuilder.ApplicationServices.GetRequiredService<IWebHostEnvironment>();
-#endif
-		if (env.IsDevelopment())
-			appBuilder.UseDeveloperExceptionPage();
+using var host                  = new WebHostBuilder()
+									.ConfigureAppConfiguration(cfgBuilder =>
+									{
+										cfgBuilder.Sources.Clear();                     // Сносим то, что создано автоматом. TODO: возможно стоит как-то иначе собирать host?
+										cfgBuilder.AddConfiguration(cfg);               // Добавляем ранее созданную конфигурацию
+									})
+									.UseSetting("hostBuilder:reloadConfigOnChange", "false")
+									.UseSetting(WebHostDefaults.PreventHostingStartupKey, "true")
+									.UseKestrel(opt =>
+									{
+										opt.Configure(cfg.GetSection("Kestrel"));
+									})
+									.ConfigureServices((ctx, services) =>
+									{
+										var clientsCfg          = ctx.Configuration.GetSection("OAuth2Clients");
+										foreach (var clientCfg in clientsCfg.GetChildren())
+										{
+											var ctName          = clientCfg.Key;
+											var ctype           = Type.GetType(ctName, true)!;
 
-#if NET4
-		appBuilder
-				.UseStaticFiles()
-				.UseEndpointRouting()
-				.UseEndpoint();
+											var optionsType     = clientCfg["OptionsType"];
+											var otype           = default(Type);
+											if (string.IsNullOrEmpty(optionsType))
+											{
+												var opt         = new Options(clientCfg);
+												var client      = (IClient)Activator.CreateInstance(ctype, opt)!;
+												services.AddSingleton(client);
+											} else
+											{
+												otype           = Type.GetType(optionsType, true)!;
+												var opt         = Activator.CreateInstance(otype, clientCfg);
+												var client      = (IClient)Activator.CreateInstance(ctype, opt)!;
+												services.AddSingleton(client);
+											}
+										}
+
+										services.AddMvc();
+									})
+									.Configure(appBuilder =>
+									{
+										var env = appBuilder.ApplicationServices.GetRequiredService<Microsoft.AspNetCore.Hosting.IHostingEnvironment>();
+										if (env.IsDevelopment())
+											appBuilder.UseDeveloperExceptionPage();
+
+										appBuilder
+												.UseStaticFiles()
+												.UseMvc();				// ASP.NET Core 2.2: UseEndpointRouting()/UseEndpoint() появились только в 3.0
+									})
+									.Build();
 #else
-		appBuilder
-				.UseStaticFiles()
-				.UseRouting()
-				.UseEndpoints(endpoints =>
-				{
-					endpoints.MapControllers();
-				});
+using var host					= Host.CreateDefaultBuilder(args)
+									.ConfigureAppConfiguration(cfgBuilder =>
+									{
+										cfgBuilder.Sources.Clear();						// Сносим то, что создано автоматом. TODO: возможно стоит как-то иначе собирать host?
+										cfgBuilder.AddConfiguration(cfg);				// Добавляем ранее созданную конфигурацию
+									})
+									.ConfigureWebHostDefaults(webBuilder =>
+									{
+										// Регистрация MVC должна происходить в web-хосте: AddMvc()/AddControllers()
+										// обнаруживают контроллеры и Razor-представления текущей сборки только если на
+										// момент вызова уже зарегистрирован IWebHostEnvironment (ApplicationName).
+										// В generic-хосте ConfigureServices выполняется раньше регистрации окружения,
+										// поэтому сборка приложения не попадала в ApplicationPartManager и все
+										// маршруты возвращали 404.
+										webBuilder
+											.ConfigureServices((ctx, services) =>
+											{
+												var clientsCfg          = ctx.Configuration.GetSection("OAuth2Clients");
+												foreach (var clientCfg in clientsCfg.GetChildren())
+												{
+													var ctName          = clientCfg.Key;
+													var ctype           = Type.GetType(ctName, true)!;
+
+													var optionsType     = clientCfg["OptionsType"];
+													var otype           = default(Type);
+													if (string.IsNullOrEmpty(optionsType))
+													{
+														var opt         = new Options(clientCfg);
+														var client      = (IClient)Activator.CreateInstance(ctype, opt)!;
+														services.AddSingleton(client);
+													} else
+													{
+														otype           = Type.GetType(optionsType, true)!;
+														var opt         = Activator.CreateInstance(otype, clientCfg);
+														var client      = (IClient)Activator.CreateInstance(ctype, opt)!;
+														services.AddSingleton(client);
+													}
+												}
+												services.AddMvc();
+											})
+											.Configure(appBuilder =>
+											{
+												var env             = appBuilder.ApplicationServices.GetRequiredService<IWebHostEnvironment>();
+												if (env.IsDevelopment())
+													appBuilder.UseDeveloperExceptionPage();
+
+												appBuilder
+														.UseStaticFiles()
+														.UseRouting()
+														.UseEndpoints(endpoints =>
+														{
+															endpoints.MapControllers();
+														});
+											});
+									})
+									.Build();                                           // Подготовка
 #endif
-	})
-	.Build()
-	.Run();
+
+host.Run();
 
 static string? _getArgValue(string[] args, string name)
 {

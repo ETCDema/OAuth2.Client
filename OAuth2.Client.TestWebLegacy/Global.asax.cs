@@ -23,7 +23,7 @@ namespace OAuth2.Client.TestWebLegacy
 			AreaRegistration.RegisterAllAreas();
 			RouteConfig.RegisterRoutes(RouteTable.Routes);
 
-			Clients.Add(new FakeClient(new Options("Fake-ID", PKCEMode.Optional, "Fake-Secret", "fake:profile fake:email", "http://localhost:8050/By/FakeClient")));
+			Clients.Add(new FakeClient(new Options("Fake-ID", PKCEMode.Required, "Fake-Secret", "fake:profile fake:email", "http://localhost:8050/By/FakeClient")));
 		}
 	}
 }
