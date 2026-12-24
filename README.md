@@ -27,6 +27,8 @@ First release, version 1.0.11, I use in your projects. At the moment, work has b
 **UPD 24.12.2026:** The approach to working with PKCE has been changed.  
 ⚠️ Changes in `IClient` — the parameters of the `GetLoginURI*`/`GetUserInfo*` methods have been replaced with structures.
 
+**UPD 24.12.2026:** Added NET11 target.
+
 A test site has been made to verify work with services. XUnit tests are made as close as possible to real work, but without real access to services
 
 ## Usage
@@ -138,6 +140,8 @@ Steps to create a new client for the service:
 
 **Обновление 24.12.2026:** Изменен подход к работе с PKCE.  
 ⚠️ Изменения в `IClient` - параметры методов `GetLoginURI*`/`GetUserInfo*` заменены структурами.
+
+**Обновление 24.12.2026:** Добавлена сборка для NET11.
 
 Сделан тестовый сайт для проверки работы с сервисами. Сделаны тесты, максимально приближенные к реальной работе, но без реального обращения к сервисам.
 
